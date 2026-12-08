@@ -41,6 +41,15 @@ The package comes in form of a wheel that is downloadable from the CML
 If you want to run CLI commands on devices, use `Node.run_cli_command()`
 (requires a CML 2.11.0+ controller). It executes the command server-side via
 Unicon and does not require any additional local packages.
+On CML 2.11.1+, pass optional keyword arguments `username`, `password`, and
+`enable_password` to override credentials for that request only. Omitted fields
+retain the resolved node credentials and keep working on CML 2.11.0 (that
+release rejects unknown body fields). Supplying overrides on an older
+controller raises `FeatureNotSupported`. A supplied password also applies to
+enable authentication unless `enable_password` is explicitly supplied. Overrides
+are not saved in node/lab configuration; supplied values are redacted from CLI
+output. Avoid supplying secrets through command-line arguments or logging
+request payloads.
 
 > **Deprecated:** The previous approach of installing pyATS locally
 > (`pip3 install "virl2_client[pyats]"`) and using `Lab.pyats` /

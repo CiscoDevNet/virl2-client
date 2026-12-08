@@ -362,23 +362,34 @@ def _deprecated_argument(
         )
 
 
+def _ensure_min_version(obj: Any, min_version: str, what: str) -> None:
+    """Raise FeatureNotSupported if the connected controller is older than *min_version*.
+
+    Used by :func:`_requires_version` for whole methods, and inline for optional
+    kwargs that older controllers reject (``extra="forbid"``).
+    """
+    if obj._session.controller_version < Version(min_version):
+        raise FeatureNotSupported(
+            f"{what} requires CML server >= {min_version}, but the connected "
+            f"controller is running {obj._session.controller_version}."
+        )
+
+
 def _requires_version(min_version: str) -> Callable:
     """Decorator that guards a method behind a minimum CML server version.
 
     If the controller version is older than *min_version*, a FeatureNotSupported
     error is raised with a user-friendly message *before* the HTTP call is made.
     """
-    min_ver = Version(min_version)
 
     def decorator(func: TCallable) -> TCallable:
         @wraps(func)
         def wrapper(self, *args, **kwargs):
-            if self._session.controller_version < min_ver:
-                raise FeatureNotSupported(
-                    f"{type(self).__name__}.{func.__name__}() requires "
-                    f"CML server >= {min_version}, but the connected "
-                    f"controller is running {self._session.controller_version}."
-                )
+            _ensure_min_version(
+                self,
+                min_version,
+                f"{type(self).__name__}.{func.__name__}()",
+            )
             return func(self, *args, **kwargs)
 
         return cast("TCallable", wrapper)

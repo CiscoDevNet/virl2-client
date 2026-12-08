@@ -536,6 +536,51 @@ def test_node_run_cli_command_omits_timeout_when_unset() -> None:
     }
 
 
+@pytest.mark.parametrize(
+    "credentials",
+    [
+        {"username": "alice"},
+        {"password": "temporary"},
+        {"enable_password": ""},
+    ],
+)
+def test_cli_request_credentials_require_2_11_1(credentials: dict[str, str]) -> None:
+    """Credential overrides raise FeatureNotSupported on CML 2.11.0."""
+    _lab, node = _make_lab_and_node()
+    node._session.controller_version = Version("2.11.0")
+    with pytest.raises(FeatureNotSupported, match=r"2\.11\.1"):
+        node.run_cli_command("show version", **credentials)
+    node._session.post.assert_not_called()
+
+
+def test_cli_request_credentials(caplog: pytest.LogCaptureFixture) -> None:
+    """Pass ephemeral credentials without caching or logging them.
+
+    NOTE: LLM-generated test -- verify for correctness.
+    """
+    _lab, node = _make_lab_and_node()
+    node._session.controller_version = Version("2.11.1")
+    node._session.post.return_value.json.return_value = "ok"
+    assert (
+        node.run_cli_command(
+            "show version", username="alice", password="temporary", enable_password=""
+        )
+        == "ok"
+    )
+    assert node._session.post.call_args.kwargs["json"] == {
+        "command": "show version",
+        "config_command": False,
+        "serial_port": 0,
+        "username": "alice",
+        "password": "temporary",
+        "enable_password": "",
+    }
+    node._session.post.reset_mock()
+    node.run_cli_command("show version")
+    assert "password" not in node._session.post.call_args.kwargs["json"]
+    assert "temporary" not in caplog.text
+
+
 def test_node_run_cli_command_requires_2_11() -> None:
     """run_cli_command raises FeatureNotSupported on older controllers."""
     _lab, node = _make_lab_and_node()

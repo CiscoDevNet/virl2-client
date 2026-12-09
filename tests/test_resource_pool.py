@@ -123,6 +123,22 @@ def test_rp_get_usage() -> None:
     assert usage.usage.ram == 512
 
 
+def test_rp_usage_without_licenses() -> None:
+    """Servers that dropped the license limit (CML 2.12.1+) do not report it."""
+    session = MagicMock()
+    manager = ResourcePoolManagement(session, auto_sync=False)
+    pool = ResourcePool(manager, "p1", "pool1", ram=1024, cpus=2, disk_space=20)
+
+    session.get.return_value.json.return_value = {
+        "limit": {"cpus": 4, "ram": 2048, "disk_space": 40, "external_connectors": []},
+        "usage": {"cpus": 1, "ram": 512, "disk_space": 3, "external_connectors": []},
+    }
+    usage = pool.get_usage()
+    assert usage.limit.licenses is None
+    assert usage.usage.ram == 512
+    assert pool.licenses is None
+
+
 def test_rp_sync() -> None:
     """sync_resource_pools updates manager from server and removes stale pools.
 

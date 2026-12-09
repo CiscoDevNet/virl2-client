@@ -389,10 +389,12 @@ class ResourcePool:
         return self._template is None
 
     @property
-    def licenses(self) -> int:
+    def licenses(self) -> int | None:
         """Return the number of licenses in the resource pool.
 
-        :returns: License count.
+        CML 2.12.1 and later dropped the resource pool license limit.
+
+        :returns: License count, ``None`` when the server does not report it.
         """
         self._resource_pools.sync_resource_pools_if_outdated()
         return self._licenses
@@ -593,15 +595,16 @@ class ResourcePoolUsage:
 class ResourcePoolUsageBase:
     """Base usage or limit data for a resource pool.
 
-    :param licenses: License count.
     :param cpus: CPU count.
     :param ram: RAM amount.
     :param disk_space: Disk space amount.
     :param external_connectors: List of external connector IDs.
+    :param licenses: License count, ``None`` when the server does not report
+        it (CML 2.12.1 and later dropped the resource pool license limit).
     """
 
-    licenses: int
     cpus: int
     ram: int
     disk_space: int
     external_connectors: list[str]
+    licenses: int | None = None

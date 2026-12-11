@@ -37,6 +37,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -138,6 +139,43 @@ def test_example_has_no_secret_literals(path: Path) -> None:
     text = path.read_text()
     hits = [label for label, pattern in SECRET_PATTERNS if pattern.search(text)]
     assert not hits, f"{path.name} contains suspected secrets: {hits}"
+
+
+def _load_run_cli() -> Any:
+    """Import examples/run_cli.py as a module.
+
+    :returns: The loaded example module.
+    """
+    path = EXAMPLES_DIR / "run_cli.py"
+    spec = importlib.util.spec_from_file_location("_run_cli_under_test", path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_run_cli_parse_args_joins_command() -> None:
+    """Remaining argv words are joined into one CLI command.
+
+    NOTE: LLM-generated test -- verify for correctness.
+    """
+    title, label, command = _load_run_cli().parse_args(
+        ["run_cli.py", "my_lab", "iosv-0", "show", "ip", "interface", "brief"]
+    )
+    assert title == "my_lab"
+    assert label == "iosv-0"
+    assert command == "show ip interface brief"
+
+
+def test_run_cli_parse_args_requires_command() -> None:
+    """Fewer than three arguments exits with usage.
+
+    NOTE: LLM-generated test -- verify for correctness.
+    """
+    with pytest.raises(SystemExit) as exc:
+        _load_run_cli().parse_args(["run_cli.py", "my_lab", "iosv-0"])
+    assert exc.value.code == 2
 
 
 def test_demo_notebook_is_clean() -> None:

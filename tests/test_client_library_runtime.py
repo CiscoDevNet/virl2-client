@@ -141,7 +141,7 @@ def test_event_listening_lifecycle() -> None:
 
 
 def test_sample_labs() -> None:
-    """get_sample_labs and import_sample_lab delegate to join_existing_lab.
+    """get_sample_labs returns the list payload; import uses LabResponse.id.
 
     NOTE: LLM-generated test -- verify for correctness.
     """
@@ -149,10 +149,29 @@ def test_sample_labs() -> None:
     with patch.object(
         client, "join_existing_lab", return_value=MagicMock()
     ) as join_lab:
-        client._session.get.return_value.json.return_value = {"sample": {}}
-        assert client.get_sample_labs() == {"sample": {}}
+        client._session.get.return_value.json.return_value = [
+            {"id": "sample-uuid", "title": "Featured lab"}
+        ]
+        assert client.get_sample_labs()[0]["id"] == "sample-uuid"
+        client._session.put.return_value.json.return_value = {
+            "id": "created-lab-id",
+            "lab_title": "Featured lab",
+        }
+        client.import_sample_lab("sample-uuid")
+        join_lab.assert_called_with("created-lab-id")
+
+
+def test_import_sample_lab_accepts_legacy_bare_id() -> None:
+    """import_sample_lab still joins when PUT returns a bare lab id string.
+
+    NOTE: LLM-generated test -- verify for correctness.
+    """
+    client = _make_client()
+    with patch.object(
+        client, "join_existing_lab", return_value=MagicMock()
+    ) as join_lab:
         client._session.put.return_value.json.return_value = "id-1"
-        client.import_sample_lab("id-1")  # need to check the ID is correct
+        client.import_sample_lab("sample-uuid")
         join_lab.assert_called_with("id-1")
 
 

@@ -2342,19 +2342,7 @@ class Lab:
     @check_stale
     def get_pyats_testbed(self, hostname: str | None = None) -> str:
         """
-        Return lab's pyATS YAML testbed. Example usage::
-
-            from pyats.topology import loader
-
-            lab = client_library.join_existing_lab("lab_1")
-            testbed_yaml = lab.get_pyats_testbed()
-
-            testbed = loader.load(io.StringIO(testbed_yaml))
-
-            # wait for lab to be ready
-            lab.wait_until_lab_converged()
-
-            aetest.main(testbed=testbed)
+        Return lab's pyATS YAML testbed.
 
         .. deprecated::
             pyATS support is deprecated and will be removed in a future

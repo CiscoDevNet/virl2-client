@@ -87,8 +87,9 @@ This creates a lab, adds two nodes, interfaces and a link between them::
     r2_i1 = r2.create_interface()
     lab.create_link(r1_i1, r2_i1)
 
-    # alternatively, use this convenience function:
-    lab.connect_two_nodes(r1, r2)
+    # alternatively, use this convenience function (it creates the interfaces
+    # and a *new* link, so use it instead of the lines above, not in addition):
+    # lab.connect_two_nodes(r1, r2)
 
     # start the lab
     lab.start()
@@ -144,16 +145,51 @@ It can then be used with to create a image definition for a
 given node type::
 
     filename = "/Users/username/Desktop/vios-adventerprisek9-m.spa.158-3.m2.qcow2"
-    client_library.definitions.upload_image_file(filename, rename="iosv-test.qcow2")
+    client.definitions.upload_image_file(filename, rename="iosv-test.qcow2")
 
 
-Using the Client Library with Netmiko
--------------------------------------
+Running CLI commands on a node
+------------------------------
+
+The simplest way to run commands on a device is ``Node.run_cli_command()``
+(requires a CML 2.11.0+ controller). The command is executed on the
+controller via Unicon, so no local pyATS, Unicon or Netmiko installation is
+needed, and prompt, login and paging handling is done for you::
+
+    from virl2_client import ClientLibrary
+
+    # credentials from VIRL2_JWT or VIRL2_USER / VIRL2_PASS
+    client = ClientLibrary("https://cml.example.com")
+
+    # this assumes that there's exactly one lab with this title
+    lab = client.find_labs_by_title("my_lab")[0]
+    lab.wait_until_lab_converged()  # do not send commands to booting nodes
+
+    r1 = lab.get_node_by_label("iosv-0")
+
+    # exec mode
+    output = r1.run_cli_command("show ip interface brief")
+    print(output)
+
+    # config mode: do not include "configure terminal" / "end"
+    r1.run_cli_command("interface gi0/0\nno shutdown", config_command=True)
+
+Use ``serial_port`` to select a console line other than the first one and
+``timeout`` (seconds) for slow commands. A runnable version is available in
+``examples/run_cli.py``.
+
+
+Using the Client Library with Netmiko (advanced)
+------------------------------------------------
+
+Most users should prefer ``Node.run_cli_command()`` as shown above. Use Netmiko
+only if you already have a Netmiko based toolchain or need its features, as it
+requires you to handle the terminal server, login and prompts yourself.
 
 The following example shows how the VIRL2 client library
 can be combined with `Netmiko <https://github.com/ktbyers/netmiko/>`_.
 
-The code shows how to identify a XRv node in a specific lab and how to create
+The code shows how to identify an IOSv node in a specific lab and how to create
 crypto keys which require special handling as the creation is done in exec mode
 and is interactive::
 
@@ -162,6 +198,7 @@ and is interactive::
 
     from virl2_client import ClientLibrary
 
+    # credentials of the device in the lab (lab-only defaults, adjust as needed)
     LAB_USERNAME = 'cisco'
     LAB_PASSWORD = 'cisco'
     VIRL_CONTROLLER = 'cml2-controller'
@@ -187,6 +224,8 @@ and is interactive::
     c.write_channel('\r')
 
     # open the connection to the console
+    # (the console server expects a path without spaces, so use a lab title
+    # without spaces or quote it as required by your console server)
     c.write_channel(f'open /{our_lab.title}/{iosv_node.label}/0\r')
 
     # router login
@@ -207,7 +246,7 @@ and is interactive::
     c.write_channel('enable\r')
     c.write_channel('configure terminal\r')
     result = c.send_command('crypto key generate rsa',
-                            expect_string='How many bits in the modulus \[512\]\: ')
+                            expect_string=r'How many bits in the modulus \[512\]\: ')
     print(result)
 
     # send the key length
@@ -220,135 +259,152 @@ and is interactive::
     print(result)
 
 
+Tagging and finding nodes
+-------------------------
+
+Tags group nodes so they can be addressed together::
+
+    r1.add_tag("core")
+    r2.add_tag("core")
+
+    for node in lab.find_nodes_by_tag("core"):
+        print(node.label)
+
+
+Capturing packets on a link
+---------------------------
+
+Start a capture on a link, wait for traffic, then fetch the decoded packets or
+the PCAP file. Wireless nodes have separate ``Node.start_capture()`` /
+``Node.download_capture()`` methods (CML 2.10.0+); those are wireless-only
+and do not expose ``get_capture_packets``::
+
+    link = lab.connect_two_nodes(r1, r2)
+    link.start_capture(maxpackets=100)
+    # ... generate traffic, wait for the capture to finish ...
+    packets = link.get_capture_packets()
+    with open("capture.pcap", "wb") as f:
+        f.write(link.download_capture())
+    link.stop_capture()
+
+
+Controller health and statistics
+--------------------------------
+
+::
+
+    print(client.get_system_health())
+    print(client.get_system_stats())
+
+
+Importing a sample lab
+----------------------
+
+::
+
+    samples = client.get_sample_labs()  # list of {id, title, ...}
+    lab = client.import_sample_lab(samples[0]["id"])
+
+
 Licensing the System
 --------------------
 
 The following example shows how to apply a license to the system using a token
 and retrieve licensing status using the VIRL2 client library. Credentials
 are taken from the environment when available and prompted for otherwise,
-so nothing sensitive has to be written to disk::
+so nothing sensitive has to be written to disk:
 
-    import getpass
-    import json
-    import os
-    import sys
-
-    from virl2_client import ClientLibrary
+.. literalinclude:: ../../examples/licensing.py
+    :language: python
+    :start-after: limitations under the License.
 
 
-    def _prompt(env_var, prompt, *, secret=False):
-        value = os.environ.get(env_var)
-        if value is not None:
-            return value
-        reader = getpass.getpass if secret else input
-        return reader(prompt)
-
-
-    url = _prompt("CML_URL", "controller URL or hostname: ")
-    username = _prompt("CML_USERNAME", "username: ")
-    password = _prompt("CML_PASSWORD", "password: ", secret=True)
-    token = _prompt("CML_SSMS_TOKEN", "Smart Licensing token: ", secret=True)
-
-    client = ClientLibrary(url, username, password)
-    licensing = client.licensing
-
-    # Use the default SSMS transport (direct to the public Smart Licensing
-    # server). Call licensing.set_transport(ssms=...) instead if you need
-    # to point at an on-prem satellite.
-    licensing.set_default_transport()
-
-    # Register with the Smart Licensing server and wait for both
-    # registration and authorization polls to converge. register_wait()
-    # returns the effective licensing status snapshot on success and
-    # raises RuntimeError when polling times out.
-    try:
-        status = licensing.register_wait(token)
-    except RuntimeError as exc:
-        print(f"ERROR: Smart Licensing registration timed out: {exc}", file=sys.stderr)
-        sys.exit(1)
-
-    # Dump the full licensing status. The dict already embeds the
-    # per-feature view, so there is no need for a separate features()
-    # call (that API is deprecated).
-    print(json.dumps(status, indent=4))
-
-
-The output for this would look something like the following::
-
+The output for this would look something like the following (taken from a
+2.11 controller, account names and identifiers replaced)::
 
     {
-      "registration": {
-        "status": "COMPLETED",
-        "expires": "2021-06-10 20:17:39",
-        "smart_account": "Foo",
-        "virtual_account": "Bar",
-        "instance_name": "cml-controller.cml.lab",
-        "register_time": {
-          "succeeded": null,
-          "attempted": "2020-06-10 20:22:33",
-          "scheduled": null,
-          "status": null,
-          "failure": "OK",
-          "success": "SUCCESS"
+        "registration": {
+            "status": "COMPLETED",
+            "smart_account": "Foo",
+            "virtual_account": "Bar",
+            "expires": "2027-07-01 18:48:04",
+            "register_time": {
+                "succeeded": null,
+                "attempted": "2026-07-01 18:53:03",
+                "scheduled": null,
+                "status": null,
+                "failure": "OK",
+                "success": "SUCCESS"
+            },
+            "renew_time": {
+                "succeeded": null,
+                "attempted": null,
+                "scheduled": "2026-12-28 18:53:02",
+                "status": null,
+                "failure": null,
+                "success": "FAILED"
+            },
+            "instance_name": "cml-controller.cml.lab"
         },
-        "renew_time": {
-          "succeeded": null,
-          "attempted": null,
-          "scheduled": "2020-12-07 20:22:40",
-          "status": null,
-          "failure": null,
-          "success": "FAILED"
+        "authorization": {
+            "status": "IN_COMPLIANCE",
+            "expires": "2027-03-09 11:19:03",
+            "renew_time": {
+                "succeeded": null,
+                "attempted": "2026-12-09 11:24:05",
+                "scheduled": "2026-12-09 23:24:04",
+                "status": "SUCCEEDED",
+                "failure": null,
+                "success": "SUCCESS"
+            }
+        },
+        "features": [
+            {
+                "id": "regid.2019-10.com.cisco.CML_ENT_BASE,1.0_15d3393c-846c-4e00-a54e-1ea90f2b2160",
+                "name": "CML - Enterprise License",
+                "description": "Cisco Modeling Labs - Enterprise License with 20 nodes capacity included",
+                "in_use": 1,
+                "status": "IN_COMPLIANCE",
+                "version": "1.0",
+                "min": 0,
+                "max": 1,
+                "minEndDate": null,
+                "maxEndDate": null
+            },
+            {
+                "id": "regid.2019-10.com.cisco.CML_NODE_COUNT,1.0_2607650b-6ca8-46d5-81e5-e6688b7383c4",
+                "name": "CML - Expansion Node License",
+                "description": "Cisco Modeling Labs - Expansion node capacity for CML Enterprise Servers",
+                "in_use": 0,
+                "status": "INIT",
+                "version": "1.0",
+                "min": 0,
+                "max": 500,
+                "minEndDate": null,
+                "maxEndDate": null
+            }
+        ],
+        "reservation_mode": false,
+        "transport": {
+            "default_ssms": "https://smartreceiver.cisco.com/licservice/license",
+            "ssms": "https://smartreceiver.cisco.com/licservice/license",
+            "proxy": {
+                "server": null,
+                "port": null
+            }
+        },
+        "udi": {
+            "hostname": "cml2-controller",
+            "product_uuid": "00000000-0000-4000-a000-000000000000"
+        },
+        "product_license": {
+            "active": "CML_Enterprise",
+            "is_enterprise": true
         }
-      },
-      "authorization": {
-        "status": "IN_COMPLIANCE",
-        "renew_time": {
-          "succeeded": null,
-          "attempted": "2020-07-25 16:44:09",
-          "scheduled": "2020-08-24 16:44:08",
-          "status": "SUCCEEDED",
-          "failure": null,
-          "success": "SUCCESS"
-        },
-        "expires": "2020-10-23 16:39:07"
-      },
-      "features": [
-        {
-          "name": "CML - Enterprise License",
-          "description": "Cisco Modeling Labs - Enterprise License with 20 nodes capacity included",
-          "in_use": 1,
-          "status": "IN_COMPLIANCE",
-          "version": "1.0"
-        },
-        {
-          "name": "CML \u2013 Expansion Nodes",
-          "description": "Cisco Modeling Labs - Expansion node capacity for CML Enterprise Servers",
-          "in_use": 50,
-          "status": "IN_COMPLIANCE",
-          "version": "1.0"
-        }
-      ]
-      "reservation_mode": false,
-      "transport": {
-        "ssms": "https://smartreceiver.cisco.com/licservice/license",
-        "proxy": {
-          "server": null,
-          "port": null
-        },
-        "default_ssms": "https://smartreceiver.cisco.com/licservice/license"
-      },
-      "udi": {
-        "hostname": "cml2-controller",
-        "product_uuid": "00000000-0000-4000-a000-000000000000"
-      },
-      "product_license": {
-        "active": "CML_Personal",
-        "is_enterprise": False
-      }
     }
 
 
-This example can also be found in the ``examples`` directory as ``licensing.py``.
+The example is also available in the ``examples`` directory as ``licensing.py``.
 
 
 Using Link Conditioning
@@ -359,90 +415,10 @@ requires to provide a username, password and a labname. It will then list all
 links inside of this lab. The user will then identify a link where the current
 link condition will be shown first (or ``{}``, an empty JSON object if there's
 none applied). Then the user can enter new values or "None" if the condition
-should be removed::
+should be removed:
 
-    import getpass
-    import re
+.. literalinclude:: ../../examples/link_conditioning.py
+    :language: python
+    :start-after: limitations under the License.
 
-    from requests.exceptions import HTTPError
-
-    from virl2_client import ClientLibrary
-
-    VIRL_CONTROLLER = "cml2-controller"
-    VIRL_USERNAME = input("username: ")
-    VIRL_PASSWORD = getpass.getpass("password: ")
-    LAB_NAME = input("enter lab name: ")
-
-    client = ClientLibrary(VIRL_CONTROLLER, VIRL_USERNAME, VIRL_PASSWORD)
-
-    # Find the lab by title and join it as long as it's the only
-    # lab with that title.
-    labs = client.find_labs_by_title(LAB_NAME)
-
-    if not labs or len(labs) != 1:
-        print("ERROR: Unable to find a unique lab named {}".format(LAB_NAME))
-        exit(1)
-
-    lobj = client.join_existing_lab(labs[0].id)
-
-    if not lobj:
-        print("ERROR: Failed to join lab {}".format(LAB_NAME))
-        exit(1)
-
-    # Print all links in the lab and ask which link to condition.
-    i = 1
-    liobjs = []
-    for link in lobj.links():
-        print(
-            "{}. {}[{}] <-> {}[{}]".format(
-                i,
-                link.interface_a.node.label,
-                link.interface_a.label,
-                link.interface_b.node.label,
-                link.interface_b.label,
-            )
-        )
-        liobjs.append(lobj.get_link_by_interfaces(link.interface_a, link.interface_b))
-        i += 1
-
-    print()
-    lnum = 0
-    while lnum < 1 or lnum > i:
-        lnum = input("enter link number to condition (1-{}): ".format(i-1))
-        try:
-            lnum = int(lnum)
-        except ValueError:
-            lnum = 0
-
-    # Print the selected link's current conditioning (if any).
-    link = liobjs[lnum-1]
-    print("Current condition is {}".format(link.get_condition()))
-    # Request the new conditoning for bandwidth, latency, jitter, and loss.
-    # Bandwidth is an integer between 0-10000000 kbps
-    # Bandwidth of 0 is "no bandwidth restriction"
-    # Latency is an integer between 0-10000 ms
-    # Jitter is an integer between 0-10000 ms
-    # Loss is a float between 0-100%
-    new_cond = input(
-        "enter new condition in format 'BANDWIDTH, "
-        "LATENCY, JITTER, LOSS' or 'None' to disable: "
-    )
-    # If "None" is provided disable any conditioning on the link.
-    if new_cond.lower() == "none":
-        link.remove_condition()
-        print("Link conditioning has been disabled.")
-    else:
-        try:
-            # Set the current conditioning based on the provided values.
-            cond_list = re.split(r"\s*,\s*", new_cond)
-            bw = int(cond_list[0])  # Bandwidth is an int
-            latency = int(cond_list[1])  # Latency is an int
-            jitter = int(cond_list[2])  # Jitter is an int
-            loss = float(cond_list[3])  # Loss is a float
-            link.set_condition(bw, latency, jitter, loss)
-            print("Link conditioning set.")
-        except HTTPError as exc:
-            print("ERROR: Failed to set link conditioning: {}", format(exc))
-            exit(1)
-
-This example can also be found in the ``examples`` directory as ``link_conditioning.py``.
+The example is also available in the ``examples`` directory as ``link_conditioning.py``.

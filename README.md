@@ -48,6 +48,8 @@ Unicon and does not require any additional local packages.
 > deprecated and will be removed in a future release. `pyats` is no longer a
 > dependency (optional or otherwise) of `virl2_client`; install it separately
 > (e.g. `pip3 install pyats unicon`) if you still need this functionality.
+> Migrate with `run_pyats_command(cmd)` -> `run_cli_command(cmd)` and
+> `run_pyats_config_command(cmd)` -> `run_cli_command(cmd, config_command=True)`.
 
 or, alternatively, the version that is bundled with the CML 2 controller can
 be downloaded to the local filesystem and then directly installed via
@@ -60,7 +62,7 @@ directly on the CML 2 controller.
 Ensure to replace and/or use the correct file name, replacing the wildcard with the
 proper version/build information. For example
 
-    pip3 install virl2_client-2.0.0b10-py3-none-any.whl
+    pip3 install virl2_client-2.11.0-py3-none-any.whl
 
 We recommend the use of a virtual environment for installation.
 

@@ -31,6 +31,8 @@ import httpx2
 from ..exceptions import InterfaceNotFound, SmartAnnotationNotFound
 from ..utils import (
     UNCHANGED,
+    Version,
+    _ensure_min_version,
     _requires_version,
     _Sentinel,
     check_stale,
@@ -38,11 +40,7 @@ from ..utils import (
     locked,
 )
 from ..utils import property_s as property
-from .cl_pyats import (
-    SERVER_CLI_API_MIN_VERSION,
-    SERVER_CLI_API_MIN_VERSION_STR,
-    warn_run_pyats_use_cli,
-)
+from .cl_pyats import warn_run_pyats_use_cli
 
 if TYPE_CHECKING:
     from .interface import Interface
@@ -1192,13 +1190,17 @@ class Node:
         self._tags = current
 
     @check_stale
-    @_requires_version(SERVER_CLI_API_MIN_VERSION_STR)
+    @_requires_version("2.11.0")
     def run_cli_command(
         self,
         command: str,
         config_command: bool = False,
         serial_port: int = 0,
         timeout: int | None = None,
+        *,
+        username: str | None = None,
+        password: str | None = None,
+        enable_password: str | None = None,
     ) -> str:
         """Run an exec or config-mode CLI command on the node.
 
@@ -1206,7 +1208,9 @@ class Node:
         node's serial console and does not require any local pyATS/Unicon
         installation on the client.
 
-        Requires CML server >= 2.11.0.
+        Requires CML server >= 2.11.0. Credential overrides require >= 2.11.1;
+        omitting them keeps the 2.11.0 request body. Supplying overrides on an
+        older controller raises :exc:`FeatureNotSupported`.
 
         :param command: The CLI command to run on the node
             (e.g. "show version" or "interface gi0/0\\nno shut").
@@ -1217,6 +1221,12 @@ class Node:
             to 0 (the first serial console).
         :param timeout: Maximum time in seconds to wait for the command to
             finish. Uses the server default when omitted.
+        :param username: Request-only username override (CML >= 2.11.1).
+        :param password: Request-only password override; also used for enable
+            authentication unless enable_password is supplied.
+        :param enable_password: Request-only enable password override.
+            Omitted credentials retain the node's resolved credentials.
+            Overrides are never stored in the node or lab configuration.
         :returns: The command output text.
         """
         url = self._url_for("cli")
@@ -1227,6 +1237,22 @@ class Node:
         }
         if timeout is not None:
             data["timeout"] = timeout
+        credentials = {
+            key: value
+            for key, value in {
+                "username": username,
+                "password": password,
+                "enable_password": enable_password,
+            }.items()
+            if value is not None
+        }
+        if credentials:
+            _ensure_min_version(
+                self,
+                "2.11.1",
+                f"{type(self).__name__}.run_cli_command() with credential overrides",
+            )
+            data.update(credentials)
         return self._session.post(url, json=data).json()
 
     def _run_pyats_or_delegate_cli(
@@ -1235,10 +1261,7 @@ class Node:
         config_command: bool,
         **pyats_params: Any,
     ) -> str:
-        if (
-            pyats_params
-            or self._session.controller_version < SERVER_CLI_API_MIN_VERSION
-        ):
+        if pyats_params or self._session.controller_version < Version("2.11.0"):
             runner = (
                 self._lab.pyats.run_config_command
                 if config_command

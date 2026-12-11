@@ -80,12 +80,6 @@ DEFAULT_SSH_OPTIONS = "-o IdentitiesOnly=yes -o IdentityAgent=none"
 # value), or a leading "-" (-o/-F-style option syntax).
 _UNSAFE_KEY_PATH_CHARS = re.compile(r"""[\s"']""")
 
-# CML 2.11.0 introduced POST /labs/{lab_id}/nodes/{node_id}/cli. Frozen for the
-# pyATS deprecation stack — not advanced for later releases (2.12, 2.13, …).
-# Any connected controller >= this version delegates to the server-side CLI API.
-SERVER_CLI_API_MIN_VERSION = Version("2.11.0")
-SERVER_CLI_API_MIN_VERSION_STR = "2.11.0"
-
 _PYATS_DEPRECATION_MESSAGE = (
     "pyATS/Unicon integration (ClPyats, Lab.pyats, "
     "Node.run_pyats_command/run_pyats_config_command) is "
@@ -261,7 +255,8 @@ class ClPyats:
         :raises PyatsNotInstalled: If pyATS is not installed.
         """
         self._serial_ports[node_label] = int(console_number)
-        if self._lab._session.controller_version < SERVER_CLI_API_MIN_VERSION:
+        # Native /cli exists from 2.11.0; older controllers still need local pyATS.
+        if self._lab._session.controller_version < Version("2.11.0"):
             warn_pyats_deprecated(self, stacklevel=2)
             self._check_pyats_installed()
             if self._testbed is None:

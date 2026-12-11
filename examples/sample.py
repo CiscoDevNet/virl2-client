@@ -25,6 +25,7 @@ Set at least ``CML_URL`` in the environment before running this script,
 plus one of the following credential options:
 
 * ``CML_USERNAME`` and ``CML_PASSWORD`` -- for an ``https://`` ``CML_URL``.
+  There is no default application password (it is not ``/etc/machine-id``).
   Username/password auth over plain ``http://`` is refused by the client:
   credentials must never be posted in cleartext.
 * ``CML_JWT_TOKEN`` -- a pre-obtained token. Required when ``CML_URL`` uses
@@ -47,20 +48,6 @@ from virl2_client import ClientLibrary
 DEFAULT_SSMS_URL = "https://smartreceiver.cisco.com/licservice/license"
 
 
-def _read_default_password() -> str:
-    """Return the controller's default password or an empty string.
-
-    On a locally-provisioned CML instance the default admin password is the
-    contents of ``/etc/machine-id``. That file only exists on the
-    controller itself, so callers running remotely should export
-    ``CML_PASSWORD`` instead.
-    """
-    try:
-        return pathlib.Path("/etc/machine-id").read_text().strip()
-    except OSError:
-        return ""
-
-
 def main() -> int:
     url = os.environ.get("CML_URL", "http://localhost:8001")
     is_http = url.startswith("http://")  # NOSONAR
@@ -78,13 +65,9 @@ def main() -> int:
         return 1
     else:
         username = os.environ.get("CML_USERNAME", "cml2")
-        password = os.environ.get("CML_PASSWORD") or _read_default_password()
+        password = os.environ.get("CML_PASSWORD", "")
         if not password:
-            print(
-                "ERROR: set CML_PASSWORD (or run on the controller so "
-                "/etc/machine-id is readable).",
-                file=sys.stderr,
-            )
+            print("ERROR: set CML_PASSWORD.", file=sys.stderr)
             return 1
         client = ClientLibrary(url, username, password)
 

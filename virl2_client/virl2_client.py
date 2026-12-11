@@ -669,12 +669,12 @@ class ClientLibrary:
             topology, title=title, virl_1x=self.is_virl_1x(topology_path)
         )
 
-    def get_sample_labs(self) -> dict[str, dict]:
+    def get_sample_labs(self) -> list[dict]:
         """
-        Return a dictionary with information about all sample labs
-        available on the host.
+        Return information about all sample labs available on the host.
 
-        :returns: A dictionary of sample lab information where the keys are the titles.
+        :returns: A list of sample lab dictionaries. Each entry includes
+            ``id``, ``title``, and other metadata from ``GET /sample/labs``.
         """
         url = self._url_for("sample_labs")
         return self._session.get(url).json()
@@ -689,7 +689,8 @@ class ClientLibrary:
         """
 
         url = self._url_for("sample_lab", sample_lab_id=sample_lab_id)
-        lab_id = self._session.put(url).json()
+        result = self._session.put(url).json()
+        lab_id = result["id"] if isinstance(result, dict) else result
         return self.join_existing_lab(lab_id)
 
     @locked

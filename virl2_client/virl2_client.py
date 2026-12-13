@@ -38,6 +38,7 @@ import httpx2
 from .exceptions import InitializationError, LabNotFound
 from .models import (
     AuthManagement,
+    BulkManagement,
     GroupManagement,
     Lab,
     Licensing,
@@ -369,6 +370,8 @@ class ClientLibrary:
         #  which has no logout function; this TokenAuth function will, therefore,
         #  not be visible to a type checker, causing warnings.
 
+        self.bulk_management = BulkManagement(self._labs, self._session, self)
+        """Bulk operations on labs, nodes and links (CML 2.12+)."""
         self.definitions = NodeImageDefinitions(self._session)
         self.licensing = Licensing(self._session)
         self.user_management = UserManagement(
@@ -786,9 +789,19 @@ class ClientLibrary:
         # exclude values left at None
         body = {k: v for k, v in body.items() if v is not None}
         result = self._session.post(url, json=body).json()
-        lab_id = result["id"]
+        return self._create_local_lab(result)
+
+    @locked
+    def _create_local_lab(self, lab_data: dict) -> Lab:
+        """
+        Create the local lab object from the server's response to a lab creation.
+
+        :param lab_data: The lab as returned by the server.
+        :returns: The local Lab object.
+        """
+        lab_id = lab_data["id"]
         lab = Lab(
-            result["lab_title"],
+            lab_data["lab_title"],
             lab_id,
             self._session,
             self.username,
@@ -800,7 +813,7 @@ class ClientLibrary:
             resource_pool_manager=self.resource_pool_management,
             user_management=self.user_management,
         )
-        lab._import_lab(result, created=True)
+        lab._import_lab(lab_data, created=True)
         self._labs[lab_id] = lab
         return lab
 

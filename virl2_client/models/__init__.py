@@ -25,6 +25,7 @@ and authentication."""
 from .annotation import Annotation
 from .auth_management import AuthManagement
 from .authentication import TokenAuth
+from .bulk import BulkManagement
 from .group import GroupManagement
 from .interface import Interface
 from .lab import Lab
@@ -41,6 +42,7 @@ from .user import UserManagement
 __all__ = (
     "Annotation",
     "AuthManagement",
+    "BulkManagement",
     "GroupManagement",
     "Interface",
     "Lab",

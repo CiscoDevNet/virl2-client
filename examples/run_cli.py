@@ -23,6 +23,7 @@ pyATS/Unicon/Netmiko is needed.
 
 Usage: ``run_cli.py <lab-title> <node-label> <command>``
 
+The node must be booted and have pyATS/Unicon metadata in its node definition.
 Quote the lab title if it contains spaces. Remaining arguments are joined
 into one command, so ``show ip interface brief`` does not need quotes.
 
@@ -34,7 +35,10 @@ import sys
 
 from virl2_client import ClientLibrary
 
-_USAGE = "Usage: run_cli.py <lab-title> <node-label> <command>"
+_USAGE = (
+    "Usage: run_cli.py <lab-title> <node-label> <command>\n"
+    "The node must be booted and have pyATS/Unicon metadata in its node definition."
+)
 
 
 def parse_args(argv: list[str]) -> tuple[str, str, str]:

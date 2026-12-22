@@ -581,6 +581,39 @@ def test_cli_request_credentials(caplog: pytest.LogCaptureFixture) -> None:
     assert "temporary" not in caplog.text
 
 
+@pytest.mark.parametrize(
+    "credentials",
+    [{"username": "alice"}, {"password": "temporary"}, {"enable_password": "enable"}],
+)
+def test_extract_configuration_credentials_require_2_11_1(
+    credentials: dict[str, str],
+) -> None:
+    """Credential overrides raise FeatureNotSupported on CML 2.11.0."""
+    _lab, node = _make_lab_and_node()
+    node._session.controller_version = Version("2.11.0")
+    with pytest.raises(FeatureNotSupported, match=r"2\.11\.1"):
+        node.extract_configuration(**credentials)
+    node._session.put.assert_not_called()
+
+
+def test_extract_configuration_request_credentials(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Send credentials only when supplied; the 2.11.0 call has no body."""
+    _lab, node = _make_lab_and_node()
+    node._session.controller_version = Version("2.11.0")
+    node.extract_configuration()
+    assert node._session.put.call_args.kwargs == {}
+    node._session.put.reset_mock()
+    node._session.controller_version = Version("2.11.1")
+    node.extract_configuration(username="alice", password="temporary")
+    assert node._session.put.call_args.kwargs["json"] == {
+        "username": "alice",
+        "password": "temporary",
+    }
+    assert "temporary" not in caplog.text
+
+
 def test_node_run_cli_command_requires_2_11() -> None:
     """run_cli_command raises FeatureNotSupported on older controllers."""
     _lab, node = _make_lab_and_node()

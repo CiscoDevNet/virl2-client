@@ -1065,13 +1065,36 @@ class Node:
         return self._session.put(url).json()
 
     @check_stale
-    def extract_configuration(self) -> None:
+    def extract_configuration(
+        self,
+        *,
+        username: str | None = None,
+        password: str | None = None,
+        enable_password: str | None = None,
+    ) -> None:
         """Update the configuration from the running node.
 
         Fetches the current configuration from the device and updates the local state.
+
+        Credential overrides require CML server >= 2.11.1; omitting them sends
+        no request body, as on older controllers. Supplying overrides on an older
+        controller raises :exc:`FeatureNotSupported`.
+
+        :param username: Request-only username override (CML >= 2.11.1).
+        :param password: Request-only password override; also used for enable
+            authentication unless enable_password is supplied.
+        :param enable_password: Request-only enable password override.
+            Omitted credentials retain the node's resolved credentials.
+            Overrides are never stored in the node or lab configuration.
         """
         url = self._url_for("extract_configuration")
-        self._session.put(url)
+        credentials = self._credential_overrides(
+            "extract_configuration", username, password, enable_password
+        )
+        if credentials:
+            self._session.put(url, json=credentials)
+        else:
+            self._session.put(url)
 
     @check_stale
     def console_logs(self, console_id: int, lines: int | None = None) -> dict[str, Any]:
@@ -1189,6 +1212,34 @@ class Node:
         self._set_node_property("tags", current)
         self._tags = current
 
+    def _credential_overrides(
+        self,
+        method: str,
+        username: str | None,
+        password: str | None,
+        enable_password: str | None,
+    ) -> dict[str, str]:
+        """Collect the supplied request-only credentials (CML >= 2.11.1).
+
+        Unset values are omitted so the request keeps working on older controllers.
+        """
+        credentials = {
+            key: value
+            for key, value in {
+                "username": username,
+                "password": password,
+                "enable_password": enable_password,
+            }.items()
+            if value is not None
+        }
+        if credentials:
+            _ensure_min_version(
+                self,
+                "2.11.1",
+                f"{type(self).__name__}.{method}() with credential overrides",
+            )
+        return credentials
+
     @check_stale
     @_requires_version("2.11.0")
     def run_cli_command(
@@ -1237,22 +1288,11 @@ class Node:
         }
         if timeout is not None:
             data["timeout"] = timeout
-        credentials = {
-            key: value
-            for key, value in {
-                "username": username,
-                "password": password,
-                "enable_password": enable_password,
-            }.items()
-            if value is not None
-        }
-        if credentials:
-            _ensure_min_version(
-                self,
-                "2.11.1",
-                f"{type(self).__name__}.run_cli_command() with credential overrides",
+        data.update(
+            self._credential_overrides(
+                "run_cli_command", username, password, enable_password
             )
-            data.update(credentials)
+        )
         return self._session.post(url, json=data).json()
 
     def _run_pyats_or_delegate_cli(

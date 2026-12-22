@@ -31,12 +31,19 @@ Authenticating with a Personal Access Token
 -------------------------------------------
 
 For unattended automation, authenticate with a Personal Access Token (PAT)
-instead of a username and password. Create the token in the CML UI at
+instead of a username and password. Creating or revoking a PAT requires a CML
+Enterprise or Education license. Create the token in the CML UI at
 **Settings > API Tokens**, or through the ``/api/v0/access_tokens`` API. Copy
 and store the token securely when it is created; it is a bearer credential.
 
+For PAT-only authentication, omit the username and password arguments, unset
+``VIRL2_USER``, ``VIRL2_PASS``, and their legacy aliases ``VIRL_USERNAME`` and
+``VIRL_PASSWORD``, and remove username and password entries from ``.virlrc`` in
+both the working directory and your home directory. Otherwise, the client can
+load those credentials even if you leave them out of the constructor.
+
 The simplest option is to put the PAT in the ``VIRL2_JWT`` environment variable,
-which the library reads automatically. Do not provide a username or password::
+which the library reads automatically::
 
     from virl2_client import ClientLibrary
 
@@ -51,12 +58,10 @@ explicitly as ``jwtoken`` instead::
 Either way, the client sends the value of ``client.jwtoken`` in the
 ``Authorization`` header as a Bearer token.
 
-For PAT-based automation, do not also configure a username and password. If
-both are set, the client uses the PAT but silently re-authenticates with the
-username and password when the PAT expires or is revoked, instead of failing.
-That masks token revocation and reintroduces the very credential the PAT is
-meant to replace. Provide the PAT alone so that an expired or revoked token
-fails loudly and can be rotated deliberately.
+If both a username and password are set, the client uses the PAT but silently
+re-authenticates with those credentials when the PAT expires or is revoked.
+Using only a PAT ensures that an expired or revoked token fails instead of
+falling back to a password.
 
 PATs have a maximum lifetime of 365 days and can be revoked from **Settings >
 API Tokens** or through the API. If a PAT expires or is revoked, the controller
@@ -152,7 +157,8 @@ Running CLI commands on a node
 ------------------------------
 
 The simplest way to run commands on a device is ``Node.run_cli_command()``
-(requires a CML 2.11.0+ controller). The command is executed on the
+(requires a CML 2.11.0+ controller). The node must be booted and have
+pyATS/Unicon metadata in its node definition. The command is executed on the
 controller via Unicon, so no local pyATS, Unicon or Netmiko installation is
 needed, and prompt, login and paging handling is done for you::
 

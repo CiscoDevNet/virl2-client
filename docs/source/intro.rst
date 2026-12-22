@@ -106,7 +106,13 @@ Known Issues
 
 There are no major known issues at this point. See the comment in the
 *Introduction* section. Also, see the *Issues* section in GitHub to learn about
-known issues or raise new ones, if needed.  Also see ``CHANGES.md``.
+known issues or raise new ones, if needed.
+
+Release History
+***************
+
+See the `Python client release history <https://github.com/CiscoDevNet/virl2-client/blob/dev/CHANGES.md>`_
+for changes in each published version.
 
 Getting Help
 *************

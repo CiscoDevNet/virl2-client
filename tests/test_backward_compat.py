@@ -160,7 +160,9 @@ class TestAuthFlowBranching:
         )
         httpx2_mock.post(FAKE_HOST_API + "authenticate").respond(json="T")
 
-        ClientLibrary(url=FAKE_HOST, username="test", password="pa$$")
+        ClientLibrary(
+            url=FAKE_HOST, username="test", password="pa$$", check_version=False
+        )
         assert authok_route.called
 
     def test_2_8_uses_authok_endpoint(self, httpx2_mock):

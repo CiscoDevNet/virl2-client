@@ -359,7 +359,7 @@ def test_new_auth_url_fails_with_cml_2_9(
 ) -> None:
     """Negative test: new auth URL does not work with CML 2.9.x.
 
-    With the current client version (2.10.0) and a 2.9 controller, only the
+    With the client's version check disabled and a 2.9 controller, only the
     legacy "authok" endpoint is expected to exist server-side.
 
     :param client_library_server_2_9_0: Patched system_info for 2.9.0.
@@ -371,7 +371,7 @@ def test_new_auth_url_fails_with_cml_2_9(
     old_auth_route = httpx2_mock.get(f"{FAKE_URL}api/v0/authok").respond(200, text="OK")
     new_auth_route = httpx2_mock.get(f"{FAKE_URL}api/v0/authentication").respond(404)
 
-    ClientLibrary(url=FAKE_URL, username="test", password="pa$$")
+    ClientLibrary(url=FAKE_URL, username="test", password="pa$$", check_version=False)
 
     assert old_auth_route.called
     assert not new_auth_route.called

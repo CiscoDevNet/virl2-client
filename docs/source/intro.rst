@@ -111,8 +111,9 @@ known issues or raise new ones, if needed.
 Release History
 ***************
 
-See the `Python client release history <https://github.com/CiscoDevNet/virl2-client/blob/dev/CHANGES.md>`_
-for changes in each published version.
+See the `Python client release history <CHANGES.md>`_ for changes in each
+published version. The file is copied from this source tree when the docs are
+built, so it matches this client version on every branch and tag.
 
 Getting Help
 *************

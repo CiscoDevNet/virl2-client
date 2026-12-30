@@ -36,8 +36,8 @@ controller API, summarized from the published GitHub releases.
   2.11. `Node.times` exposes the `QUEUED`, `STARTED`, and `BOOTED` markers
   reported in lab simulation statistics. `STARTING` now counts as an active
   node state, and partial operational updates from node events are merged.
-- **Controller API:** Removed deprecated CML 2.11 endpoints and fields from
-  the client, updated system authentication and LDAP sync support, and made
+- **Controller API:** Dropped client support for endpoints and fields removed
+  in the CML 2.11 API. Updated system authentication and LDAP sync, and made
   licensing configuration and registration changes return the effective
   licensing status. Annotations support shadows and `solid`, `dotted`, or
   `dashed` border styles.
@@ -46,33 +46,43 @@ controller API, summarized from the published GitHub releases.
 
 [GitHub release notes](https://github.com/CiscoDevNet/virl2-client/releases/tag/v2.10.1)
 
-- Hardened client configuration handling and refreshed dependencies.
+- Hardened the client against configuration abuse and a security report.
+- Documented `ssl_verify=False` TLS handling.
+- Refreshed package dependencies.
 
 ## Version 2.10.0
 
 [GitHub release notes](https://github.com/CiscoDevNet/virl2-client/releases/tag/v2.10.0)
 
 - Dropped Python 3.9 support and made the client version check optional.
-- Added JWT and RADIUS authentication support while retaining the previous
-  login flow for older controllers. Updated role-based access control and
-  added SSH public-key support for user creation and updates.
+- Added JWT and RADIUS authentication, keeping the previous login flow for
+  older controllers. An incorrect JWT without fallback credentials now raises
+  `APIError`. HTTP connections no longer log TLS warnings when HTTP is
+  requested explicitly.
+- Updated role-based access control and added SSH public-key support for user
+  creation and updates, plus `key_path` in pyATS testbeds.
 - Added lab repository, lab autostart, and node staging support. Extended
-  link conditioning and added link packet capture. Added an option to clear
-  discovered addresses and fixed handling of named node configurations.
+  link conditioning and added link packet capture (keyed by link ID). Added
+  an option to clear discovered addresses and fixed handling of `Main` and
+  `default` node configurations.
 - Added diagnostics support and deprecated calling `get_diagnostics()` with
   no arguments. Compute host details show all running nodes when queried by
-  a system administrator.
+  a system administrator. Fixed node-definition retrieval.
 - Improved pyATS console switching and reconnects after node restarts, and
   made pyATS configurable per node image definition. Image uploads accept
   `pathlib.Path` and `.tar.gz` files.
+- Added a starting interface index and extra parameters when connecting
+  nodes. Consolidated exceptions and deprecated the original module names.
+- Added backward-compatibility guards for older controllers, including
+  compute-host `nodes` fields that older CML releases do not return.
 
 ## Version 2.9.1
 
 [GitHub release notes](https://github.com/CiscoDevNet/virl2-client/releases/tag/v2.9.1)
 
-- Fixed storage of node and interface operational data, loading of compute
-  data when accessing the controller property, and handling of `Main` and
-  `default` node configurations.
+- Fixed storage of node and interface operational data.
+- Fixed loading of compute data when accessing the controller property.
+- Fixed handling of `Main` and `default` node configurations.
 
 ## Version 2.9.0
 
@@ -81,10 +91,10 @@ controller API, summarized from the published GitHub releases.
 - Added diagnostics support and deprecated calling `get_diagnostics()` with
   no arguments. Consolidated exceptions and deprecated the original module
   names.
-- Updated role-based access control and added support for SSH public keys
-  when creating or updating users, and for `key_path` in pyATS testbeds.
-- Added more options for connecting nodes, including a starting interface
-  index. Fixed node definition retrieval and made compute host details show
+- Updated role-based access control and added SSH public-key support for
+  user creation and updates, plus `key_path` in pyATS testbeds.
+- Added a starting interface index and extra parameters when connecting
+  nodes. Fixed node-definition retrieval and made compute host details show
   all running nodes for system administrators.
 - Image uploads now accept `pathlib.Path` and `.tar.gz` files.
 
@@ -94,31 +104,38 @@ controller API, summarized from the published GitHub releases.
 
 - Added CML 2.8 support, smart annotations, annotation rotation for ellipses
   and rectangles, custom interface MAC addresses, and
-  `Interface.deployed_mac_address`. Removed MAC address block support.
+  `Interface.deployed_mac_address`. Removed MAC address block support and
+  dropped unused smart-annotation tag and font properties.
 - Lab imports now create a new lab even if the title already exists, rather
   than joining the existing lab. Also fixed imports of topologies from older
-  CML versions and owner handling when joining an existing lab.
-- Updated LDAP group handling and switched system authentication changes
-  from `PUT` to `PATCH`. Added an environment option to disable TLS
-  verification and improved API error reporting.
+  CML versions and the `owner` attribute of a joined lab.
+- Updated LDAP group handling (including local groups when no group filter
+  is set) and switched system authentication changes from `PUT` to `PATCH`.
+  Added `group_display_attribute` support.
+- Added an environment option to disable TLS verification and improved API
+  error reporting. Deprecated remaining offline-mode leftovers.
 
 ## Version 2.7.1
 
 [GitHub release notes](https://github.com/CiscoDevNet/virl2-client/releases/tag/v2.7.1)
 
-- Deprecated offline/local labs, fixed user and group handling, added
-  missing user properties, and updated dependencies for security fixes.
+- Deprecated offline/local labs.
+- Fixed user and group handling and added missing user properties.
+- Updated dependencies for security fixes.
 
 ## Version 2.7.0
 
 [GitHub release notes](https://github.com/CiscoDevNet/virl2-client/releases/tag/v2.7.0)
 
-- Added lab annotations, SMBIOS parameters, compute host pinning, support
-  for multiple node configurations, and a controller property.
+- Added lab annotations, SMBIOS parameters, compute host pinning (renamed
+  from locked compute), support for multiple node configurations, and a
+  controller property.
 - Fixed `create_node()` regressions with older controllers and spurious
-  `NodeNotFound` errors when removing nodes. Reduced API calls when syncing
-  operational data and added `.iol` image upload support.
-- Deprecated licensing certificate support.
+  `NodeNotFound` errors when removing nodes. Creating a lab no longer raises
+  a warning. Reduced API calls when syncing operational data and added
+  `.iol` image upload support.
+- Deprecated licensing certificate support. Annotation updates now apply
+  correctly on lab sync.
 
 ## Version 2.6.1
 
@@ -186,7 +203,7 @@ the time, removal of backward compatibility was planned for 2.5.
 
 ## Version 2.3.0
 
-[GitHub release](https://github.com/CiscoDevNet/virl2-client/releases/tag/v2.3.0)
+[GitHub release notes](https://github.com/CiscoDevNet/virl2-client/releases/tag/v2.3.0)
 
 The release is functionally equivalent to the client bundled with CML 2.3.0.
 No user-facing changes are itemized in the published notes.
@@ -216,3 +233,7 @@ No user-facing changes are itemized in the published notes.
 [GitHub release notes](https://github.com/CiscoDevNet/virl2-client/releases/tag/v2.1.0)
 
 - Made minor changes to lab ownership handling.
+- Added licensing, link conditioning, and node CPU limiting APIs (from the
+  2.1.0 release-candidate notes).
+- Default username and password changed from `virl2` / `virl2` to `cml2` /
+  `cml2cml2`. The client checks the controller version when connecting.

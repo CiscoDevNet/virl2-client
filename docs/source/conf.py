@@ -99,6 +99,10 @@ html_theme = "sphinx_rtd_theme"
 # so a file named "default.css" will overwrite the builtin "default.css".
 # html_static_path = ["_static"]
 
+# Ship the in-tree changelog with HTML output so intro.rst can link to it
+# without pinning a GitHub branch.
+html_extra_path = ["../../CHANGES.md"]
+
 # Custom sidebar templates, must be a dictionary that maps document names
 # to template names.
 #

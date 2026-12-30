@@ -106,7 +106,14 @@ Known Issues
 
 There are no major known issues at this point. See the comment in the
 *Introduction* section. Also, see the *Issues* section in GitHub to learn about
-known issues or raise new ones, if needed.  Also see ``CHANGES.md``.
+known issues or raise new ones, if needed.
+
+Release History
+***************
+
+See the `Python client release history <CHANGES.md>`_ for changes in each
+published version. The file is copied from this source tree when the docs are
+built, so it matches this client version on every branch and tag.
 
 Getting Help
 *************

@@ -47,9 +47,20 @@ retain the resolved node credentials and keep working on CML 2.11.0 (that
 release rejects unknown body fields). Supplying overrides on an older
 controller raises `FeatureNotSupported`. A supplied password also applies to
 enable authentication unless `enable_password` is explicitly supplied. Overrides
-are not saved in node/lab configuration; supplied values are redacted from CLI
-output. Avoid supplying secrets through command-line arguments or logging
-request payloads.
+are not saved in node/lab configuration. For `run_cli_command()`, supplied
+values are redacted from CLI output. `Node.extract_configuration()` accepts the
+same optional keyword arguments on CML 2.11.1+; the extracted configuration is
+the device's own config and is not redacted. Empty values are rejected by the
+controller (as in stored pyATS credentials). Avoid supplying secrets through
+command-line arguments or logging request payloads.
+
+Error responses of `run_cli_command()` and `extract_configuration()` differ
+between controller versions. CML 2.11.0 returns 400 for all failures. CML 2.11.1
+uses 409 (node not booted or console busy), 422 (command or login failed) and
+504 (timed out) for those operational errors; 400 remains only for an invalid
+request (including empty credentials). The library raises `APIError` (a subclass
+of `httpx2.HTTPStatusError`) for these HTTP errors; check
+`exc.response.status_code` if you handle specific failures.
 
 > **Deprecated:** The previous approach of installing pyATS locally
 > (`pip3 install "virl2_client[pyats]"`) and using `Lab.pyats` /
